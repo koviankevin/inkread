@@ -1,10 +1,11 @@
+import {prepareImport} from './prepare-import.js';
 import './style.css';
 import './library-ui.css';
 import {setupAccessibleNavigation,labelReadingContent} from './accessibility.js';
 import {setupSidebarResize} from './sidebar-resize.js';
 import {setupPrinting} from './printing.js';
 import {readDroppedFiles} from './drop-import.js';
-import {createIcons, Plus, Search, X, FolderOpen, ShieldCheck, CircleHelp, PanelLeft, ChevronRight, Minus, Moon, Sun, Printer, List, FileText, FileUp, BookOpen, ArrowUp, Copy, Check, Sparkles, ImageOff, ArrowLeftRight, FileCode2, ChartNoAxesCombined} from 'lucide';
+import {createIcons, Plus, Search, X, FolderOpen, ShieldCheck, CircleHelp, PanelLeft, ChevronRight, Minus, Moon, Sun, Printer, List, FileText, FileUp, BookOpen, ArrowUp, Copy, Check, Sparkles, Trash2, ImageOff, ArrowLeftRight, FileCode2, ChartNoAxesCombined} from 'lucide';
 import {renderMarkdown, sanitizeDiagram, safeDiagramSource, sanitizeFormula} from './renderer.js';
 import {loadVendor} from './vendor-loader.js';
 import {prepareOffline} from './offline.js';
@@ -15,14 +16,14 @@ import {normalizePath, isMarkdown, imageKind} from './paths.js';
 import {documentLinks,resolveDocumentPath,validLibraryPath} from './document-links.js';
 import {planDocumentEdit,resolveSavedDocument} from './library-management.js';
 import {createLibraryHealth} from './library-health.js';
-import {MAX_DOCUMENT_BYTES, MAX_DOCUMENTS, MAX_TEXT_BYTES, MAX_IMAGE_BYTES, MAX_ASSET_BYTES, MAX_IMPORT_FILES, textBytes} from './limits.js';
+import {MAX_DOCUMENT_BYTES, MAX_DOCUMENTS, MAX_TEXT_BYTES, MAX_IMAGE_BYTES, MAX_ASSET_BYTES, textBytes} from './limits.js';
 import introduction from '../samples/開始閱讀.md';
 import charts from '../samples/圖表與公式.md';
 import tables from '../samples/表格筆記.md';
 import sampleImage from '../samples/assets/reading-flow.svg';
 
 const $ = id => document.getElementById(id);
-const icons = {Plus, Search, X, FolderOpen, ShieldCheck, CircleHelp, PanelLeft, ChevronRight, Minus, Moon, Sun, Printer, List, FileText, FileUp, BookOpen, ArrowUp, Copy, Check, Sparkles, ImageOff, ArrowLeftRight, FileCode2, ChartNoAxesCombined};
+const icons = {Plus, Search, X, FolderOpen, ShieldCheck, CircleHelp, PanelLeft, ChevronRight, Minus, Moon, Sun, Printer, List, FileText, FileUp, BookOpen, ArrowUp, Copy, Check, Sparkles, Trash2, ImageOff, ArrowLeftRight, FileCode2, ChartNoAxesCombined};
 const refreshIcons = () => createIcons({icons, attrs:{'aria-hidden':'true'}});
 const demoDocs = [
   {path:'範例/開始閱讀.md', source:introduction, name:'開始閱讀.md', demo:true, icon:'book-open'},
@@ -603,6 +604,8 @@ function renderFiles() {
   const rows=[...documents.values()],sort=$('file-sort').value;
   if (sort==='name') rows.sort((a,b)=>a.path.localeCompare(b.path,'zh-Hant'));
   if (sort==='recent') rows.sort((a,b)=>(readingPositions.get(b.path)?.updatedAt || 0)-(readingPositions.get(a.path)?.updatedAt || 0));
+  const counts=new Map();
+  for (const doc of rows) if (!doc.demo) counts.set(doc.name,(counts.get(doc.name)||0)+1);
   for (const doc of rows) {
     if (!doc.demo) userCount++;
     if (search && !doc.path.toLocaleLowerCase().includes(search)) continue;
@@ -617,14 +620,23 @@ function renderFiles() {
     const name = document.createElement('span');
     name.className = 'file-name';
     name.textContent = doc.name;
-    button.append(icon,name);
+    button.append(icon);
+    if (!doc.demo && counts.get(doc.name)>1) {
+      const labels=document.createElement('span'),folder=document.createElement('span');
+      labels.className='file-labels';
+      folder.className='file-folder';
+      folder.textContent=doc.path.includes('/') ? doc.path.slice(0,doc.path.lastIndexOf('/')) : '根目錄';
+      labels.append(name,folder);
+      button.append(labels);
+    } else button.append(name);
     button.addEventListener('click', () => {
       showDocument(doc);
       navigation.documentSelected();
     });
     (doc.demo ? $('demo-files') : $('user-files')).append(button);
   }
-  $('file-count').textContent = String(userCount).padStart(2,'0');
+  $('file-count').textContent = search ? `${filteredCount} / ${userCount}` : String(userCount).padStart(2,'0');
+  $('first-use').classList.toggle('searching',!!search);
   $('clear-files').hidden = !userCount && !assetBlobs.size;
   const demoSection=$('demo-section'),demoMatches=$('demo-files').childElementCount;
   if (search) {
@@ -635,7 +647,7 @@ function renderFiles() {
     if (demoOpenBeforeSearch!==undefined) { demoSection.open=demoOpenBeforeSearch; demoOpenBeforeSearch=undefined; }
   }
   $('empty-files').hidden = filteredCount > 0 || !!(search && demoMatches);
-  $('empty-files').textContent = search ? '沒有符合的文件。' : userCount ? '沒有符合的文件。' : '把散落的想法，\n放進同一個閱讀空間。';
+  $('empty-files').textContent = search ? '找不到符合的文件，請換個關鍵字。' : '尚未匯入文件';
   refreshIcons();
 }
 
@@ -964,60 +976,54 @@ function canStoreDocument(doc, bytes) {
 }
 
 async function importFiles(fileEntries) {
-  if (clearing || transferBusy || libraryLoading) { toast('文件庫正在處理資料，請稍候再匯入。'); return; }
-  importsInFlight++;
-  try {
-  const generation=libraryGeneration;
-  const added = [];
-  let assetCount = 0;
-  let failures = 0;
-  let skipped = Math.max(0,fileEntries.length - MAX_IMPORT_FILES);
-  for (const entry of fileEntries.slice(0,MAX_IMPORT_FILES)) {
-    const file = entry.file || entry;
-    let path = normalizePath(entry.path || file.webkitRelativePath || file.name);
-    if (!path) continue;
-    // Keep bundled examples separate from user-provided paths.
-    if (path.startsWith('範例/')) path = `匯入/${path}`;
-    if (!validLibraryPath(path)) { failures++; continue; }
-    if (isMarkdown(path)) {
-      if (file.size > MAX_DOCUMENT_BYTES || !canStoreDocument({path},file.size)) { skipped++; continue; }
-      try {
-        const source = (await file.text()).replace(/^\uFEFF/,'');
-        if (generation!==libraryGeneration) return;
-        const bytes = textBytes(source);
-        const previous=documents.get(path);
-        const revision=previous?.source===source ? previous.revision : newRevision();
-        const doc = {path, source, bytes, name:path.split('/').pop(),revision};
-        if (!canStoreDocument(doc,bytes)) { skipped++; continue; }
-        if (previous?.revision!==revision) { readingPositions.delete(path); dirtyPositions.delete(path); }
-        documents.set(path,doc);
-        dirtyDocuments.set(path,doc);
-        added.push(doc);
-      } catch { failures++; }
-    } else if (/\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i.test(path)) {
-      const retainedBytes = [...assetSizes.values()].reduce((sum,size)=>sum+size,0) - (assetSizes.get(path) || 0);
-      if (file.size > MAX_IMAGE_BYTES || retainedBytes + file.size > MAX_ASSET_BYTES || (!assetBlobs.has(path) && assetBlobs.size>=MAX_IMPORT_FILES)) { skipped++; continue; }
-      const mime = file.type || ({svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',bmp:'image/bmp',ico:'image/x-icon'})[path.split('.').pop().toLowerCase()];
-      releaseAsset(path);
-      const blob=new Blob([file], {type:mime});
-      assets.set(path,URL.createObjectURL(blob)); assetBlobs.set(path,blob);
-      dirtyAssets.set(path,{path,blob});
-      assetSizes.set(path,file.size);
-      assetCount++;
-    }
+  if (clearing || transferBusy || libraryLoading || importsInFlight || document.querySelector('dialog[open]')) {
+    toast('請先完成目前的操作，再匯入文件。');return;
   }
-  if (added.length) {
-    $('file-search').value = '';
-    showDocument(added[0]);
-    toast(`已開啟 ${added.length} 份文件${assetCount ? `，載入 ${assetCount} 張圖片` : ''}${failures ? `；${failures} 份檔案無法讀取` : ''}${skipped ? `；${skipped} 份超過容量或數量限制已略過` : ''}。`);
-    navigation.documentSelected();
-  } else if (assetCount) {
-    renderFiles();
-    renderImages(currentImages);
-    refreshIcons();
-    toast(`已載入 ${assetCount} 張圖片${skipped ? `；${skipped} 份超過容量或數量限制已略過` : ''}。`);
-  } else toast(skipped ? '超過匯入限制：單份文件 2 MiB、文件共 200 份／20 MiB、圖片單張 20 MiB／共 100 MiB、每次 1,000 份檔案。' : failures ? '檔案無法讀取，請重新選取。' : '沒有找到 Markdown 文件。支援 .md、.markdown 與 .txt。');
-  if (added.length || assetCount) { health.changed(); await flushLibrary(); }
+  importsInFlight++;
+  const generation=libraryGeneration;
+  try {
+    const plan=await prepareImport(fileEntries,documents,assetBlobs);
+    if (generation!==libraryGeneration || clearing || transferBusy) return;
+    if (plan.duplicate) {toast('這批檔案有相同路徑，請分批匯入或選擇共同資料夾。這次未匯入。');return;}
+    const {docs,assets:images,conflicts,skipped,failures}=plan;
+    if (conflicts.length) {
+      const list=conflicts.join('\n');
+      if (!await confirmAction('要取代同路徑的內容嗎？',
+        `有 ${conflicts.length} 項內容與文件庫不同。取代會重設內容有變更的文件進度，並更新同路徑的圖片。取消會保留原資料，整批都不匯入。\n\n${list}`,
+        '取代並匯入')) return;
+    }
+    if (generation!==libraryGeneration || clearing || transferBusy || storageError?.name==='LibraryEditConflict' || docs.some(d=>documents.get(d.path)!==d.previous)) {
+      toast('文件庫已變更，請確認後重新匯入。');return;
+    }
+    const added=[];
+    for (const {path,source,bytes,previous} of docs) {
+      if (previous?.source===source) { added.push(previous);continue; }
+      const doc={path,source,bytes,name:path.split('/').pop(),revision:newRevision()};
+      readingPositions.delete(path);dirtyPositions.delete(path);
+      documents.set(path,doc);dirtyDocuments.set(path,doc);added.push(doc);
+    }
+    const assetCount=images.length;
+    for (const {path,file,same} of images) {
+      if(same) continue;
+      const mime=file.type || ({svg:'image/svg+xml',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif',bmp:'image/bmp',ico:'image/x-icon'})[path.split('.').pop().toLowerCase()];
+      const blob=new Blob([file],{type:mime});
+      releaseAsset(path);
+      assets.set(path,URL.createObjectURL(blob));assetBlobs.set(path,blob);
+      dirtyAssets.set(path,{path,blob});assetSizes.set(path,file.size);
+    }
+    if (added.length) {
+      $('file-search').value = '';
+      showDocument(added[0]);
+      toast(`已開啟 ${added.length} 份文件${assetCount ? `，載入 ${assetCount} 張圖片` : ''}${failures ? `；${failures} 份檔案無法讀取` : ''}${skipped ? `；${skipped} 份超過容量或數量限制已略過` : ''}。`);
+      navigation.documentSelected();
+    } else if (assetCount) {
+      renderFiles();
+      renderImages(currentImages);
+      refreshIcons();
+      toast(`已載入 ${assetCount} 張圖片${failures ? `；${failures} 份檔案無法讀取` : ''}${skipped ? `；${skipped} 份超過容量或數量限制已略過` : ''}。`);
+    } else toast(skipped ? '超過匯入限制：單份文件 2 MiB、文件共 200 份／20 MiB、圖片單張 20 MiB／共 100 MiB、每次 1,000 份檔案。' : failures ? '檔案無法讀取，請重新選取。' : '沒有找到 Markdown 文件。支援 .md、.markdown 與 .txt。');
+    if (docs.some(d=>d.previous?.source!==d.source) || images.some(i=>!i.same)) health.changed();
+    if (added.length || assetCount) await flushLibrary();
   } finally { importsInFlight--; }
 }
 
@@ -1053,7 +1059,10 @@ for (const id of ['file-input','folder-input']) $(id).addEventListener('change',
   event.target.value = '';
   await importFiles(files);
 });
-$('file-search').addEventListener('input',renderFiles);
+$('file-search').addEventListener('input',()=>{
+  renderFiles();
+  document.querySelector('.library-scroll').scrollTop=0;
+});
 $('clear-files').addEventListener('click',async()=>{
   if (transferBusy || clearing || libraryLoading) return;
   if (await confirmAction('清除整個文件庫？',`將刪除 ${[...documents.values()].filter(doc=>!doc.demo).length} 份文件、${assetBlobs.size} 張圖片與全部閱讀進度，並同步到其他墨閱分頁。請先備份重要資料；硬碟上的原始檔不受影響。`,'清除文件庫')) await clearLibrary();
@@ -1090,23 +1099,43 @@ $('library-retry').addEventListener('click',()=>{
 });
 $('paste-button').addEventListener('click', () => openPaste());
 $('paste-content').addEventListener('input', () => { $('paste-count').textContent = `${$('paste-content').value.length.toLocaleString()} 字元`; });
-$('paste-submit').addEventListener('click', () => {
-  if (clearing || transferBusy) { toast('文件庫正在處理資料，請稍候。'); return; }
+function clearPasteError(field) {
+  $(field).removeAttribute('aria-invalid');
+  $(field+'-error').textContent='';
+}
+function pasteError(field,message) {
+  const input=$(field),error=$(field+'-error');
+  input.setAttribute('aria-invalid','true');
+  error.textContent=message;
+  input.focus({preventScroll:true});
+  const dialog=$('paste-dialog'),bounds=dialog.getBoundingClientRect();
+  const top=Math.min(input.getBoundingClientRect().top,error.getBoundingClientRect().top);
+  if (top<bounds.top || error.getBoundingClientRect().bottom>bounds.bottom) dialog.scrollTop+=top-bounds.top-12;
+}
+for (const field of ['paste-name','paste-content']) {
+  $(field).addEventListener('input',()=>clearPasteError(field));
+  $('paste-dialog').addEventListener('close',()=>clearPasteError(field));
+}
+$('paste-close').addEventListener('click',()=>$('paste-dialog').close());
+$('paste-dialog').querySelector('form').addEventListener('submit',event=>{
+  event.preventDefault();
+  if (clearing || transferBusy) { pasteError('paste-content','文件庫正在處理資料，請稍候。'); return; }
   const source = $('paste-content').value;
-  if (!source.trim()) { $('paste-content').focus(); toast('先貼上一些文字，再開始閱讀。'); return; }
+  if (!source.trim()) { pasteError('paste-content','先貼上一些文字，再開始閱讀。'); return; }
   let name = $('paste-name').value.trim() || '未命名文件.md';
   name = name.replace(/[\\/]/g,'-');
   if (!isMarkdown(name)) name += '.md';
-  if (source.length > MAX_DOCUMENT_BYTES) { toast('單份文件上限為 2 MiB，請先分割內容。'); return; }
+  if (source.length > MAX_DOCUMENT_BYTES) { pasteError('paste-content','單份文件上限為 2 MiB，請先分割內容。'); return; }
   const bytes = textBytes(source);
   const doc = {path:`貼上/${pasteCounter + 1}/${name}`, name, source, bytes, pasted:true,revision:newRevision()};
-  if (!validLibraryPath(doc.path)) { $('paste-name').focus(); toast('檔名不可包含冒號、控制字元或過長路徑，請換個名稱再試。'); return; }
-  if (!canStoreDocument(doc,bytes)) { toast('超過容量限制：單份文件 2 MiB、文件共 200 份／20 MiB。'); return; }
+  if (!validLibraryPath(doc.path)) { pasteError('paste-name','檔名不可包含冒號、控制字元或過長路徑，請換個名稱再試。'); return; }
+  if (!canStoreDocument(doc,bytes)) { pasteError('paste-content','超過容量限制：單份文件 2 MiB、文件共 200 份／20 MiB。'); return; }
   pasteCounter++;
   documents.set(doc.path,doc);
   dirtyDocuments.set(doc.path,doc);
   health.changed();
   $('paste-dialog').close();
+  event.currentTarget.reset();
   $('file-search').value = '';
   showDocument(doc);
   navigation.documentSelected();

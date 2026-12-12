@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "base": "8065bd263f3760922de5a8f1dcc0d8726ee78024",
+  "suite": "reader-ux",
+  "files": [
+    {
+      "path": "README.md",
+      "before": "2596694c1e042ec058c30733c44218e70b5cf552",
+      "after": "eb9763fca3809849a0a3ca7ac1a9b41ce2448973"
+    },
+    {
+      "path": "TESTING.md",
+      "before": "dab874a633253fcf75bcff8c77f6f814eeb6bb7c",
+      "after": "80942d01df16962a68a55ce906fefa2ae40dde38"
+    },
+    {
+      "path": "package-lock.json",
+      "before": "c9edfe2f0643e8a53a99393cedc345e9479ed18f",
+      "after": "f27de8d40860aae00ec4407628e2dd6a470208b2"
+    },
+    {
+      "path": "package.json",
+      "before": "78e9d54075f8d42d322aebbf565772e4e49386a5",
+      "after": "76aac5af880ab20ad478440bfe0b0cb4c72830c1"
+    },
+    {
+      "path": "samples/開始閱讀.md",
+      "before": "7b8852360ae846ca4e099311fdd16bd662b8465f",
+      "after": "331db58c29d3458f77d34685e46f520fe1a393d2"
+    },
+    {
+      "path": "scripts/test-plan.mjs",
+      "before": "7a812549abc08d8bfa931f1e7c7619cc253fa617",
+      "after": "68e6cb757229544dd90a77b367f68366201d19c1"
+    },
+    {
+      "path": "src/accessibility.css",
+      "before": "55c8c5ceaee1e3bd48a25f956036480256375b20",
+      "after": "0f1a3a90c87dd6bae9da0f69f59806373cb54cce"
+    },
+    {
+      "path": "src/accessibility.js",
+      "before": "3249b29896010aa0172a4af3f6625f01bb46dae9",
+      "after": "6ec7e480ef118908b33f5206c5915e9c42681415"
+    },
+    {
+      "path": "src/app.js",
+      "before": "8000135011a02fc83b4dcd4bb67df49b9d0eee52",
+      "after": "849cf54f80242c263b11e15d6bacd486b943fd5c"
+    },
+    {
+      "path": "src/index.html",
+      "before": "d72f6e5d52ced655955ed9f4ad733c6222a2b7e7",
+      "after": "173e8b767183614e35f21834749960ea43ee2412"
+    },
+    {
+      "path": "src/library-ui.css",
+      "before": "64f0551280c7766b9fa94d0cab4913ea9bea2f5b",
+      "after": "395ed98879585b6cce4181d40d1b37df562404ef"
+    },
+    {
+      "path": "src/prepare-import.js",
+      "before": null,
+      "after": "851e42370faa6c17ad6e6936ba25933a19e77ede"
+    },
+    {
+      "path": "src/style.css",
+      "before": "2861f08a634e6168c639e215ce894c3347dcbe3f",
+      "after": "f6214d00acb0872081ee0291635f017adcc89399"
+    },
+    {
+      "path": "tests/README.md",
+      "before": "f31cc787cfb87110592a054562fc775883e2ab6b",
+      "after": "ae5d7b273f52cf956e64bdab3339334de98c5498"
+    },
+    {
+      "path": "tests/audit.mjs",
+      "before": "5f3740ca0d830eb40ebccbdda3d5d5aeda668bf4",
+      "after": "314a09727c406991cbe72487ca358bef5e9e0ec3"
+    },
+    {
+      "path": "tests/product-conflict.mjs",
+      "before": "2bddb1e53831db80493c2263a6869312b8879ef2",
+      "after": "efaec199373ac21a0d41ea1b17b159ff8af32859"
+    },
+    {
+      "path": "tests/reader-ux.mjs",
+      "before": null,
+      "after": "2d02daad85cc3d578bd574361ada44feb0a76877"
+    },
+    {
+      "path": "tests/reimport.mjs",
+      "before": null,
+      "after": "1637a56d275ba5f7e12006b7718dda9a81e24897"
+    },
+    {
+      "path": "tests/test-plan.mjs",
+      "before": "f1363292c685fb21ce8bfb2a4f109b1832466873",
+      "after": "1e57a45aff8711167781989b40e761bfcf1dc9cb"
+    },
+    {
+      "path": "交接文件.md",
+      "before": "631e339ba3f62d2856081b1b8bcea69018eb6258",
+      "after": "71fbd8358e881b91be21fdf11dbe4f3af70a9f44"
+    }
+  ]
+}

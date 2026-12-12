@@ -1,5 +1,7 @@
 # Browser acceptance
 
+The reader-ux suite verifies responsive library controls, keyboard focus, search, folder labels, paste validation, and chapter navigation. The reimport suite verifies batch cancellation, unchanged inputs, image-only conflicts, duplicate paths and confirmed replacement. Chromium also closes the persistent browser and restarts offline with the application server stopped.
+
 ## File and directory drops
 
 `drop-import.mjs` compares native Chromium drops with the file picker. It retains

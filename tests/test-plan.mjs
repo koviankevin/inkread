@@ -190,3 +190,19 @@ test('selected runner preserves engine and executes selected suites, stopping on
   assert.throws(() => runSelected(env, (_, args) => { calls.push(args[0]); return {status: 7}; }), /Suite failed: backup/);
   assert.deepEqual(calls, ['tests/backup.mjs']);
 });
+
+test('reader UX review binds the suite group to the exact import and interface changes',()=>{
+  const base='a'.repeat(40),sha='b'.repeat(40),before='c'.repeat(40),after='d'.repeat(40);
+  const paths=['src/app.js', 'src/index.html', 'src/prepare-import.js', 'src/accessibility.js', 'src/accessibility.css', 'src/style.css', 'src/library-ui.css', 'tests/reader-ux.mjs', 'tests/reimport.mjs', 'tests/product-conflict.mjs', 'tests/audit.mjs'];
+  const profile={version:1,base,suite:'reader-ux',files:paths.map(path=>({path,before,after}))};
+  const readGit=(cmd,ref)=>cmd==='show'?JSON.stringify(profile):ref.startsWith(base)?before:after;
+  paths.push('tests/reader-ux-impact.json');
+  const scope=reviewedImpact(paths,{base,sha,readGit});
+  const plan=selectTests(scope.suites.map(s=>`tests/${s}.mjs`));
+  assert.deepEqual(plan.chromium,['audit','library','product-conflict','accessibility','drop-import','sidebar-resize','reader-ux','reimport']);
+  assert.deepEqual(plan.compatible,['product-conflict','accessibility','sidebar-resize','reader-ux','reimport']);
+  assert.equal(reviewedImpact([...paths,'src/library-store.js'],{base,sha,readGit}),null);
+  assert.equal(reviewedImpact(paths,{base:after,sha,readGit}),null);
+  profile.files[0].after=before;
+  assert.equal(reviewedImpact(paths,{base,sha,readGit}),null);
+});

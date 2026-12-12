@@ -2,11 +2,12 @@ import {execFileSync} from 'node:child_process';
 import {appendFileSync, readFileSync, writeFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
 
-export const allSuites = ['verify', 'audit', 'lazy-features', 'offline-cache', 'library', 'backup', 'merge', 'font-progress', 'reading-controls', 'media-switch', 'multitab-progress', 'checkpoint-storage', 'tab-selection', 'same-document-progress', 'product-library', 'product-conflict', 'accessibility', 'drop-import', 'sidebar-resize', 'printing'];
-export const compatibleSuites = ['backup', 'merge', 'font-progress', 'reading-controls', 'media-switch', 'multitab-progress', 'checkpoint-storage', 'tab-selection', 'same-document-progress', 'product-library', 'product-conflict', 'accessibility', 'sidebar-resize', 'printing'];
+export const allSuites = ['verify', 'audit', 'lazy-features', 'offline-cache', 'library', 'backup', 'merge', 'font-progress', 'reading-controls', 'media-switch', 'multitab-progress', 'checkpoint-storage', 'tab-selection', 'same-document-progress', 'product-library', 'product-conflict', 'accessibility', 'drop-import', 'sidebar-resize', 'printing', 'reader-ux', 'reimport'];
+export const compatibleSuites = ['backup', 'merge', 'font-progress', 'reading-controls', 'media-switch', 'multitab-progress', 'checkpoint-storage', 'tab-selection', 'same-document-progress', 'product-library', 'product-conflict', 'accessibility', 'sidebar-resize', 'printing', 'reader-ux', 'reimport'];
 const reading = ['font-progress', 'reading-controls', 'media-switch', 'multitab-progress', 'tab-selection', 'same-document-progress'];
 const storage = ['library', 'backup', 'merge', 'checkpoint-storage', 'multitab-progress', 'tab-selection', 'same-document-progress', 'product-library', 'product-conflict'];
 const rules = {
+  'src/prepare-import.js': ['reimport','drop-import','reader-ux','library'],
   'src/printing.js': ['printing'],
   'src/sidebar-resize.js': ['sidebar-resize'],
   'src/sidebar-resize.css': ['sidebar-resize'],
@@ -62,6 +63,9 @@ export function selectTests(paths, full = false) {
 // Any extra path, changed blob or later base falls back to normal dependency rules.
 export function reviewedImpact(paths,{base,sha,readGit}) {
   const candidates=[
+    {path:'tests/reader-ux-impact.json',suite:'reader-ux',
+      suites:['reader-ux', 'reimport', 'accessibility', 'product-conflict', 'drop-import', 'library', 'sidebar-resize', 'audit'],
+      sources:['src/app.js', 'src/index.html', 'src/prepare-import.js', 'src/accessibility.js', 'src/accessibility.css', 'src/style.css', 'src/library-ui.css', 'tests/reader-ux.mjs', 'tests/reimport.mjs', 'tests/product-conflict.mjs', 'tests/audit.mjs']},
     {path:'tests/accessibility-impact.json',suite:'accessibility',sources:['src/app.js','src/index.html','src/accessibility.js','src/accessibility.css','tests/accessibility.mjs']},
     {path:'tests/drop-import-impact.json',suite:'drop-import',sources:['src/app.js','src/drop-import.js','tests/drop-import.mjs']},
     {path:'tests/sidebar-resize-impact.json',suite:'sidebar-resize',sources:['src/app.js','src/index.html','src/sidebar-resize.js','src/sidebar-resize.css','tests/sidebar-resize.mjs']},
@@ -78,7 +82,7 @@ export function reviewedImpact(paths,{base,sha,readGit}) {
     for(const path of expected){
       const f=files.get(path);if(!f || !/^[a-f0-9]{40}$/.test(f.after) || f.before!==null && !/^[a-f0-9]{40}$/.test(f.before) || blob(base,path)!==f.before || blob(sha,path)!==f.after)return null;
     }
-    return {suite:scope.suite,reason:`Reviewed ${scope.suite} scope; every changed Git blob and the baseline are bound to ${profilePath}`};
+    return {suite:scope.suite,suites:scope.suites || [scope.suite],reason:`Reviewed ${scope.suite} scope; every changed Git blob and the baseline are bound to ${profilePath}`};
   }catch{return null;}
 }
 
@@ -103,7 +107,7 @@ export async function createPlan(env = process.env, request = fetch, readGit = g
   const plan = {...selectTests(paths, full), sha, tree, base, reuse: false};
   const reviewed=!full && validBase && reviewedImpact(paths,{base,sha,readGit});
   if(reviewed){
-    Object.assign(plan,selectTests([`tests/${reviewed.suite}.mjs`]),{ci:true,audit:false,reviewedScope:reviewed.reason,reasons:paths.map(path=>({path,suites:[reviewed.suite],reason:reviewed.reason}))});
+    Object.assign(plan,selectTests(reviewed.suites.map(s=>`tests/${s}.mjs`)),{ci:true,audit:false,reviewedScope:reviewed.reason,reasons:paths.map(path=>({path,suites:reviewed.suites,reason:reviewed.reason}))});
   }
   const api = async path => {
     const response = await request(`https://api.github.com/repos/${env.GITHUB_REPOSITORY}/${path}`, {
