@@ -16,7 +16,17 @@ export function setupAccessibleNavigation({onLayout,openFile,preference}) {
   const mobile=matchMedia('(max-width:720px)'),narrow=matchMedia('(max-width:1000px)');
   const sidebar=$('sidebar'),toc=$('toc'),workspace=document.querySelector('.workspace');
   const visible=el=>el?.isConnected && !el.closest('[inert]') && !!el.getClientRects().length;
-  const focus=el=>{if(visible(el))el.focus({preventScroll:true});};
+  function focus(el) {
+    if (!visible(el)) return;
+    el.focus({preventScroll:true});
+    // Keep the reading position fixed. Only scroll the drawer or floating contents.
+    const panel=sideOpen() && sidebar.contains(el) ? sidebar : tocOpen() && toc.contains(el) ? toc : null;
+    if (!panel) return;
+    const rect=el.getBoundingClientRect(),bounds=panel.getBoundingClientRect();
+    if (rect.top<bounds.top || rect.bottom>bounds.bottom) {
+      panel.scrollTop+=rect.top<bounds.top || rect.height>bounds.height ? rect.top-bounds.top-6 : rect.bottom-bounds.bottom+6;
+    }
+  }
   const focusables=root=>[...root.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]')].filter(el=>!el.disabled && el.tabIndex>=0 && visible(el));
   const sideOpen=()=>mobile.matches && body.classList.contains('sidebar-mobile-open');
   const tocOpen=()=>narrow.matches && body.classList.contains('toc-open');

@@ -54,6 +54,7 @@ try {
   await page.getByRole('button',{name:'允許此文件載入遠端圖片',exact:true}).click();
   await page.waitForFunction(() => document.querySelector('.image-placeholder'));
   await page.locator('#file-input').setInputFiles(file('# 更新文件\n\n![new](https://example.com/new.png)'));
+  if(!baseline) await page.locator('#confirm-accept').click();
   await page.getByRole('heading',{name:'更新文件',exact:true}).waitFor();
   await page.waitForTimeout(100);
   report.reimportResetConsent = !requests.some(url => url.endsWith('/new.png'));
@@ -80,7 +81,7 @@ try {
 
   const longDocument = '# 長文件\n\n' + Array.from({length:1000},(_,index) => `## 第 ${index+1} 節\n\n測試文件的段落內容。測試閱讀進度與章節跳轉。\n\n`).join('');
   const renderStart = performance.now();
-  await page.locator('#file-input').setInputFiles(file(longDocument));
+  await page.locator('#file-input').setInputFiles({...file(longDocument),name:'long.md'});
   await page.locator('#document h2').nth(999).waitFor({state:'attached'});
   report.performance.renderMs = Math.round(performance.now()-renderStart);
   await page.waitForTimeout(100);
@@ -124,7 +125,7 @@ try {
     });
     report.checks.push('Oversized file and pasted content are rejected before rendering');
     const diagrams = '# 多張圖表\n\n' + '```mermaid\nflowchart LR\n A --> B\n```\n\n'.repeat(21);
-    await page.locator('#file-input').setInputFiles(file(diagrams));
+    await page.locator('#file-input').setInputFiles({...file(diagrams),name:'diagrams.md'});
     await page.locator('#document .render-error').waitFor();
     assert.equal(await page.locator('#document [data-diagram-index]').count(),20);
     report.checks.push('Document diagram limit leaves readable source');

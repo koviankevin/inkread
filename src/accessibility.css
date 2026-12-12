@@ -28,8 +28,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .shortcuts-option input{width:18px;height:18px;flex-shrink:0}
 .panel-close{display:none}
 .font-controls output{font-size:14px;color:var(--secondary);min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
-@media screen and (max-width:1000px){.toc-open #toc-close{display:inline-flex;float:right;margin-top:-8px}.toc-open .toc{max-height:calc(100dvh - 145px)}}
-@media screen and (max-width:720px){.sidebar #sidebar-close{display:inline-flex;position:absolute;right:8px;top:8px;background:var(--surface)}.sidebar .brand{padding-top:20px}.reading-toolbar{height:auto;min-height:53px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}.reading-controls .icon-button{min-width:32px}.sidebar{height:100dvh}.modal-footer{flex-wrap:wrap}.toc-open .toc{top:85px;max-height:calc(100dvh - 105px)}}
+@media screen and (max-width:1000px){.toc-open #toc-close{display:inline-flex;}.toc-open .toc{max-height:calc(100dvh - 145px)}}
+@media screen and (max-width:720px){.sidebar #sidebar-close{display:inline-flex;position:absolute;right:8px;background:var(--surface)}.reading-toolbar{height:auto;min-height:53px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}.reading-controls .icon-button{min-width:32px}.sidebar{height:100dvh}.modal-footer{flex-wrap:wrap}.toc-open .toc{top:85px;max-height:calc(100dvh - 105px)}}
 @media(forced-colors:active){button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid Highlight}.file-search:focus-within{outline-color:Highlight}.text-input,.modal textarea,.library-tools select{border:1px solid ButtonText}.primary-button,.danger-button{border:1px solid ButtonText}}
 /* A nonzero duration on * creates transitions even on previously static text.
    Disable them so reading-position measurements see the final font geometry. */

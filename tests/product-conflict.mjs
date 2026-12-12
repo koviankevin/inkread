@@ -15,7 +15,7 @@ const file=(name,text)=>({name,mimeType:'text/markdown',buffer:Buffer.from(text)
 try{
  const owner=await context.newPage();await open(owner);
  await owner.locator('#paste-button').click();await owner.locator('#paste-name').fill('bad:name.md');await owner.locator('#paste-content').fill('# Must remain editable');await owner.locator('#paste-submit').click();
- assert.equal(await owner.locator('#paste-dialog').isVisible(),true);assert.equal(await owner.locator('#user-files button').count(),0);assert.match(await owner.locator('#toast').textContent(),/檔名/);await owner.keyboard.press('Escape');
+ assert.equal(await owner.locator('#paste-dialog').isVisible(),true);assert.equal(await owner.locator('#user-files button').count(),0);assert.match(await owner.locator('#paste-name-error').innerText(),/檔名/);await owner.keyboard.press('Escape');
  await owner.locator('#file-input').setInputFiles(file('B.md','# Saved original'));await owner.locator('#library-status[data-state=saved]').waitFor();
  const pending=await context.newPage();await open(pending);
  await pending.evaluate(()=>{const original=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(stores,mode,...options){if(mode==='readwrite')throw new DOMException('Simulated quota failure','QuotaExceededError');return original.call(this,stores,mode,...options);};});
